@@ -4,9 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <title>Admin - Replay Sessions</title>
-    <link rel="stylesheet" href="https://cdn.rrweb.com/rrweb-player/current/style.css" />
+    <!-- Pinned: the "current" alias on the CDN moves to new releases without notice. -->
+    <link rel="stylesheet" href="https://cdn.rrweb.com/rrweb-player/2.3.1/style.css" />
     <script type="module">
-        import rrwebPlayer from 'https://cdn.rrweb.com/rrweb-player/current/rrweb-player.js';
+        import rrwebPlayer from 'https://cdn.rrweb.com/rrweb-player/2.3.1/rrweb-player.js';
         window.rrwebPlayer = rrwebPlayer;
     </script>
     <style>
@@ -65,38 +66,222 @@
             border: 1px solid var(--border-color);
         }
 
-        #replay-container {
+        /* ---- Player ---- */
+        #player-shell {
             width: 1024px;
             max-width: 100%;
-            height: 768px;
-            border: 1px solid var(--border-color);
-            background: var(--bg-color);
             margin-top: 1.5rem;
+            border: 1px solid var(--border-color);
             border-radius: 8px;
-            overflow: auto;
+            overflow: hidden;
+            background: #000;
+            display: flex;
+            flex-direction: column;
         }
 
-        #replay-container.fill-width {
+        #player-shell.fill-width {
             width: 100%;
-            height: calc(100vh - 200px);
         }
 
-        #replay-container:fullscreen {
+        #replay-stage {
+            position: relative;
+            height: 640px;
+            background: #111;
+            overflow: hidden;
+        }
+
+        #player-shell.fill-width #replay-stage {
+            height: max(400px, calc(100vh - 300px));
+        }
+
+        #player-shell:fullscreen {
             width: 100vw;
             max-width: 100vw;
             height: 100vh;
             margin: 0;
-            border-radius: 0;
             border: none;
+            border-radius: 0;
         }
 
-        #replay-container:-webkit-full-screen {
-            width: 100vw;
-            max-width: 100vw;
-            height: 100vh;
-            margin: 0;
+        #player-shell:fullscreen #replay-stage {
+            height: auto;
+            flex: 1;
+        }
+
+        /* rrweb-player's own wrapper: let it sit flush inside the stage */
+        #replay-stage .rr-player {
+            float: none;
+            margin: 0 auto;
             border-radius: 0;
+            box-shadow: none;
+            background: transparent;
+        }
+
+        .player-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 14px;
+            background: #1c1c1e;
+            color: #f5f5f7;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            user-select: none;
+        }
+
+        .player-controls .pc-btn {
+            background: none;
             border: none;
+            border-radius: 6px;
+            color: inherit;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            transform: none;
+        }
+
+        .player-controls .pc-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: none;
+        }
+
+        .player-controls .pc-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: currentColor;
+        }
+
+        .pc-time {
+            white-space: nowrap;
+        }
+
+        /* Widths are set from the recording length so the seek bar never shifts. */
+        #pc-elapsed,
+        #pc-remaining {
+            display: inline-block;
+            text-align: right;
+        }
+
+        .pc-muted {
+            color: #a1a1a6;
+        }
+
+        .pc-seek {
+            position: relative;
+            flex: 1;
+            min-width: 120px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            touch-action: none;
+            outline: none;
+        }
+
+        .pc-track {
+            position: relative;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.28);
+            transition: height 0.1s ease;
+        }
+
+        .pc-seek:hover .pc-track,
+        .pc-seek.dragging .pc-track,
+        .pc-seek:focus-visible .pc-track {
+            height: 6px;
+        }
+
+        .pc-idle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.45);
+        }
+
+        .pc-fill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 0;
+            border-radius: 2px;
+            background: var(--primary-blue);
+        }
+
+        .pc-thumb {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 14px;
+            height: 14px;
+            margin: -7px 0 0 -7px;
+            border-radius: 50%;
+            background: #fff;
+            transform: scale(0);
+            transition: transform 0.1s ease;
+        }
+
+        .pc-seek:hover .pc-thumb,
+        .pc-seek.dragging .pc-thumb,
+        .pc-seek:focus-visible .pc-thumb {
+            transform: scale(1);
+        }
+
+        .pc-tooltip {
+            position: absolute;
+            bottom: 26px;
+            transform: translateX(-50%);
+            padding: 3px 7px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.85);
+            font-size: 12px;
+            white-space: nowrap;
+            pointer-events: none;
+            display: none;
+        }
+
+        .pc-seek:hover .pc-tooltip,
+        .pc-seek.dragging .pc-tooltip {
+            display: block;
+        }
+
+        .player-controls select {
+            background: #2c2c2e;
+            color: #f5f5f7;
+            border: 1px solid #48484a;
+            border-radius: 6px;
+            padding: 4px 6px;
+            font-size: 13px;
+        }
+
+        .player-controls label.pc-skip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 400;
+            color: #d1d1d6;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .pc-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 2;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ffd60a;
+            font-size: 12px;
+            pointer-events: none;
         }
 
         button {
@@ -253,21 +438,73 @@
             style="color: #86868b; font-size: 14px; margin-top: -10px; margin-bottom: 15px;"></p>
         <button class="secondary" onclick="showListView()">&larr; Back to List</button>
         <button class="secondary" onclick="toggleFillWidth()" style="margin-left: 8px;">&harr; Fill Width</button>
-        <button class="secondary" onclick="toggleFullscreen()" style="margin-left: 8px;">⛶ Fullscreen</button>
-        <div id="replay-container"></div>
+        <div id="player-shell">
+            <div id="replay-stage">
+                <div id="pc-skipping" class="pc-badge hidden">&#9193; Skipping idle time</div>
+            </div>
+            <div class="player-controls">
+                <button id="pc-play" class="pc-btn" title="Play (space)" aria-label="Play"></button>
+                <span class="pc-time"><span id="pc-elapsed">0:00</span> <span class="pc-muted">/ <span id="pc-total">0:00</span></span></span>
+                <div id="pc-seek" class="pc-seek" role="slider" tabindex="0" aria-label="Seek"
+                    aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00">
+                    <div class="pc-track" id="pc-track">
+                        <div id="pc-idle"></div>
+                        <div class="pc-fill" id="pc-fill"></div>
+                        <div class="pc-thumb" id="pc-thumb"></div>
+                    </div>
+                    <div class="pc-tooltip" id="pc-tooltip">0:00</div>
+                </div>
+                <span class="pc-time pc-muted" id="pc-remaining" title="Time remaining">-0:00</span>
+                <select id="pc-speed" title="Playback speed" aria-label="Playback speed">
+                    <option value="0.5">0.5&times;</option>
+                    <option value="1" selected>1&times;</option>
+                    <option value="1.5">1.5&times;</option>
+                    <option value="2">2&times;</option>
+                    <option value="4">4&times;</option>
+                    <option value="8">8&times;</option>
+                </select>
+                <label class="pc-skip" title="Fast-forward through stretches with no activity">
+                    <input type="checkbox" id="pc-skip" checked> Skip idle
+                </label>
+                <button id="pc-fullscreen" class="pc-btn" title="Fullscreen (f)" aria-label="Fullscreen"></button>
+            </div>
+        </div>
     </div>
 
     <script>
+        // Same file is served by the deployed admin site and during local development.
+        const API_BASE = ['localhost', '127.0.0.1'].includes(location.hostname)
+            ? 'http://localhost:4327'
+            : 'https://ssn-rply.rijuvenation.store';
+
+        const SEEK_STEP_MS = 5000;
+        const IDLE_GAP_MS = 10000; // rrweb's default inactivity threshold
+
+        const ICONS = {
+            play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+            pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
+            replay: '<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
+            fullscreen: '<svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>',
+            exitFullscreen: '<svg viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>',
+        };
+
         let globalSessions = [];
+        let player = null;          // rrweb-player instance (its built-in controller is hidden)
+        let resizeObserver = null;
+        const ui = { state: 'paused', current: 0, total: 0, finished: false, dragging: false, preview: 0 };
+
+        const $ = (id) => document.getElementById(id);
 
         function getHeaders() {
-            const key = document.getElementById('admin-key').value;
+            const key = $('admin-key').value;
             return { 'X-Admin-Key': key };
         }
 
+        // ---------------- Session list ----------------
+
         async function loadSessions() {
             try {
-                const res = await fetch('http://localhost:8082/sessions', {
+                const res = await fetch(`${API_BASE}/sessions`, {
                     headers: getHeaders()
                 });
 
@@ -278,19 +515,34 @@
 
                 const sessions = await res.json();
                 globalSessions = sessions;
-                const tbody = document.getElementById('sessions-tbody');
+                const tbody = $('sessions-tbody');
                 tbody.innerHTML = '';
 
+                // Every field comes from whatever the tracker posted, so it is set
+                // as text, never parsed as HTML.
                 sessions.forEach(s => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${new Date(s.created_at).toLocaleString()}</td>
-                        <td><small>${s.id}</small></td>
-                        <td class="col-domain">${s.domain || ''}</td>
-                        <td class="col-path">${s.path || ''}</td>
-                        <td>${s.event_count}</td>
-                        <td><button class="secondary" onclick="playSession('${s.id}')">Play</button></td>
-                    `;
+                    const cell = (text, className) => {
+                        const td = document.createElement('td');
+                        if (className) td.className = className;
+                        td.textContent = text;
+                        tr.appendChild(td);
+                        return td;
+                    };
+                    cell(new Date(s.created_at).toLocaleString());
+                    const idCell = cell('');
+                    const small = document.createElement('small');
+                    small.textContent = s.id;
+                    idCell.appendChild(small);
+                    cell(s.domain || '', 'col-domain');
+                    cell(s.path || '', 'col-path');
+                    cell(String(s.event_count));
+                    const actionCell = cell('');
+                    const btn = document.createElement('button');
+                    btn.className = 'secondary';
+                    btn.textContent = 'Play';
+                    btn.addEventListener('click', () => playSession(s.id, btn));
+                    actionCell.appendChild(btn);
                     tbody.appendChild(tr);
                 });
 
@@ -303,10 +555,9 @@
         }
 
         function filterTable() {
-            const domainFilter = document.getElementById('filter-domain').value.toLowerCase();
-            const pathFilter = document.getElementById('filter-path').value.toLowerCase();
-            const tbody = document.getElementById('sessions-tbody');
-            const rows = tbody.getElementsByTagName('tr');
+            const domainFilter = $('filter-domain').value.toLowerCase();
+            const pathFilter = $('filter-path').value.toLowerCase();
+            const rows = $('sessions-tbody').getElementsByTagName('tr');
 
             for (let i = 0; i < rows.length; i++) {
                 const domainCell = rows[i].querySelector('.col-domain');
@@ -315,19 +566,19 @@
                 if (domainCell && pathCell) {
                     const domainText = domainCell.textContent.toLowerCase();
                     const pathText = pathCell.textContent.toLowerCase();
-
-                    if (domainText.includes(domainFilter) && pathText.includes(pathFilter)) {
-                        rows[i].style.display = "";
-                    } else {
-                        rows[i].style.display = "none";
-                    }
+                    rows[i].style.display =
+                        domainText.includes(domainFilter) && pathText.includes(pathFilter) ? "" : "none";
                 }
             }
         }
 
-        async function playSession(sessionId) {
+        // ---------------- Replay ----------------
+
+        async function playSession(sessionId, btn) {
+            const label = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
             try {
-                const res = await fetch(`http://localhost:8082/events/${sessionId}`, {
+                const res = await fetch(`${API_BASE}/events/${encodeURIComponent(sessionId)}`, {
                     headers: getHeaders()
                 });
 
@@ -343,67 +594,285 @@
                 }
 
                 showReplayView(sessionId);
-
-                const container = document.getElementById('replay-container');
-                container.innerHTML = '';
-                const replayer = new window.rrwebPlayer({
-                    target: container,
-                    props: {
-                        events,
-                        width: 1024,
-                        height: 768,
-                        autoPlay: true,
-                        sandbox: 'allow-scripts',
-                        UNSAFE_replayCanvas: true,
-                    },
-                });
+                createPlayer(events);
             } catch (err) {
                 console.error(err);
                 alert("Error playing session.");
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = label; }
             }
         }
 
+        function createPlayer(events) {
+            destroyPlayer();
+            const stage = $('replay-stage');
+
+            player = new window.rrwebPlayer({
+                target: stage,
+                props: {
+                    events,
+                    width: stage.clientWidth,
+                    height: stage.clientHeight,
+                    maxScale: 0,             // scale recordings to fit the stage, up or down
+                    autoPlay: true,
+                    showController: false,   // replaced by the controls below the stage
+                    skipInactive: $('pc-skip').checked,
+                    sandbox: 'allow-scripts',
+                    UNSAFE_replayCanvas: true,
+                },
+            });
+
+            const meta = player.getMetaData();
+            Object.assign(ui, { state: 'playing', current: 0, total: meta.totalTime, finished: false, dragging: false });
+            // The hidden controller starts at the first entry of its own speed list; apply ours.
+            player.setSpeed(Number($('pc-speed').value));
+
+            player.addEventListener('ui-update-current-time', ({ payload }) => {
+                ui.current = Math.min(payload, ui.total);
+                render();
+            });
+            player.addEventListener('ui-update-player-state', ({ payload }) => {
+                ui.state = payload;
+                if (payload === 'playing') ui.finished = false;
+                render();
+            });
+            player.addEventListener('finish', () => {
+                ui.finished = true;
+                ui.current = ui.total;
+                render();
+            });
+            player.addEventListener('skip-start', () => $('pc-skipping').classList.remove('hidden'));
+            player.addEventListener('skip-end', () => $('pc-skipping').classList.add('hidden'));
+
+            renderIdleSegments(events, meta);
+            const digits = formatTime(ui.total).length;
+            $('pc-elapsed').style.minWidth = `${digits}ch`;
+            $('pc-remaining').style.minWidth = `${digits + 1}ch`;
+
+            resizeObserver = new ResizeObserver(() => {
+                if (!player) return;
+                const w = stage.clientWidth, h = stage.clientHeight;
+                if (w && h) {
+                    player.$set({ width: w, height: h });
+                    player.triggerResize();
+                }
+            });
+            resizeObserver.observe(stage);
+
+            render();
+        }
+
+        function destroyPlayer() {
+            if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
+            if (player) {
+                try {
+                    const replayer = player.getReplayer();
+                    player.$destroy();       // stops the controller's timers
+                    replayer.destroy();      // frees the recording's DOM and memory
+                } catch (err) {
+                    console.error(err);
+                }
+                player = null;
+            }
+            $('replay-stage').querySelectorAll('.rr-player').forEach(el => el.remove());
+            $('pc-skipping').classList.add('hidden');
+            $('pc-idle').innerHTML = '';
+            Object.assign(ui, { state: 'paused', current: 0, total: 0, finished: false, dragging: false });
+            render();
+        }
+
+        // Shade stretches with no recorded activity on the seek bar.
+        function renderIdleSegments(events, meta) {
+            const idle = $('pc-idle');
+            idle.innerHTML = '';
+            if (!meta.totalTime) return;
+            const times = events.map(e => e.timestamp).filter(Number.isFinite).sort((a, b) => a - b);
+            for (let i = 1; i < times.length; i++) {
+                if (times[i] - times[i - 1] < IDLE_GAP_MS) continue;
+                const from = (times[i - 1] - meta.startTime) / meta.totalTime * 100;
+                const to = (times[i] - meta.startTime) / meta.totalTime * 100;
+                const seg = document.createElement('div');
+                seg.className = 'pc-idle';
+                seg.style.left = `${Math.max(0, from)}%`;
+                seg.style.width = `${Math.max(0, Math.min(100, to) - Math.max(0, from))}%`;
+                idle.appendChild(seg);
+            }
+        }
+
+        function formatTime(ms) {
+            const totalSeconds = Math.floor(Math.max(0, ms || 0) / 1000);
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = String(totalSeconds % 60).padStart(2, '0');
+            return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+        }
+
+        // Paused on (or within a frame of) the last moment counts as finished,
+        // whether playback ran out or the user seeked there.
+        function atEnd() {
+            return ui.finished || (ui.total > 0 && ui.state !== 'playing' && ui.current >= ui.total - 250);
+        }
+
+        function render() {
+            const t = ui.dragging ? ui.preview : ui.current;
+            const pct = ui.total ? Math.min(100, (t / ui.total) * 100) : 0;
+            $('pc-fill').style.width = `${pct}%`;
+            $('pc-thumb').style.left = `${pct}%`;
+            $('pc-elapsed').textContent = formatTime(t);
+            $('pc-total').textContent = formatTime(ui.total);
+            $('pc-remaining').textContent = `-${formatTime(ui.total - t)}`;
+
+            const seek = $('pc-seek');
+            seek.setAttribute('aria-valuemax', String(Math.round(ui.total)));
+            seek.setAttribute('aria-valuenow', String(Math.round(t)));
+            seek.setAttribute('aria-valuetext', `${formatTime(t)} of ${formatTime(ui.total)}`);
+
+            const btn = $('pc-play');
+            const mode = atEnd() ? 'replay' : ui.state === 'playing' ? 'pause' : 'play';
+            if (btn.dataset.mode !== mode) {
+                btn.dataset.mode = mode;
+                btn.innerHTML = ICONS[mode];
+                const label = { replay: 'Replay', pause: 'Pause', play: 'Play' }[mode];
+                btn.setAttribute('aria-label', label);
+                btn.title = `${label} (space)`;
+            }
+        }
+
+        function togglePlay() {
+            if (!player) return;
+            if (atEnd()) {
+                ui.finished = false;
+                ui.current = 0;
+                player.goto(0, true);
+            } else {
+                player.toggle();
+            }
+        }
+
+        function seekTo(ms) {
+            if (!player) return;
+            ui.current = Math.max(0, Math.min(ui.total, ms));
+            ui.finished = false;
+            player.goto(ui.current);
+            render();
+        }
+
+        // ---- Seek bar: click or drag; the replay jumps when the pointer is released ----
+        (function wireSeekBar() {
+            const seek = $('pc-seek');
+            const track = $('pc-track');
+            const tooltip = $('pc-tooltip');
+
+            const timeAt = (e) => {
+                const rect = track.getBoundingClientRect();
+                const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                return { pct, ms: pct * ui.total };
+            };
+            const showTooltip = (e) => {
+                const { pct, ms } = timeAt(e);
+                tooltip.textContent = formatTime(ms);
+                tooltip.style.left = `${pct * 100}%`;
+            };
+
+            seek.addEventListener('pointerdown', (e) => {
+                if (!player || e.button !== 0) return;
+                ui.dragging = true;
+                ui.preview = timeAt(e).ms;
+                seek.classList.add('dragging');
+                seek.setPointerCapture(e.pointerId);
+                showTooltip(e);
+                render();
+            });
+            seek.addEventListener('pointermove', (e) => {
+                showTooltip(e);
+                if (!ui.dragging) return;
+                ui.preview = timeAt(e).ms;
+                render();
+            });
+            const endDrag = (e, commit) => {
+                if (!ui.dragging) return;
+                ui.dragging = false;
+                seek.classList.remove('dragging');
+                if (commit) seekTo(timeAt(e).ms);
+                else render();
+            };
+            seek.addEventListener('pointerup', (e) => endDrag(e, true));
+            seek.addEventListener('pointercancel', (e) => endDrag(e, false));
+        })();
+
+        $('pc-play').addEventListener('click', togglePlay);
+        $('pc-speed').addEventListener('change', (e) => player && player.setSpeed(Number(e.target.value)));
+        $('pc-skip').addEventListener('change', () => player && player.toggleSkipInactive());
+        $('pc-fullscreen').addEventListener('click', toggleFullscreen);
+
+        // Keyboard: space/k play-pause, ←/→ seek 5s, Home/End, f fullscreen.
+        document.addEventListener('keydown', (e) => {
+            if (!player || $('replay-view').classList.contains('hidden')) return;
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.target.closest('input, select, textarea')) return;
+            // Let a focused button handle its own space/enter activation.
+            if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+            switch (e.key) {
+                case ' ':
+                case 'k': togglePlay(); break;
+                case 'ArrowLeft': seekTo(ui.current - SEEK_STEP_MS); break;
+                case 'ArrowRight': seekTo(ui.current + SEEK_STEP_MS); break;
+                case 'Home': seekTo(0); break;
+                case 'End': seekTo(ui.total); break;
+                case 'f': toggleFullscreen(); break;
+                default: return;
+            }
+            e.preventDefault();
+        });
+
+        // ---------------- Layout ----------------
+
         function showListView() {
-            document.getElementById('list-view').classList.remove('hidden');
-            document.getElementById('replay-view').classList.add('hidden');
-            // stop replay if any by clearing container
-            document.getElementById('replay-container').innerHTML = '';
+            destroyPlayer();
+            if (document.fullscreenElement) document.exitFullscreen();
+            $('list-view').classList.remove('hidden');
+            $('replay-view').classList.add('hidden');
         }
 
         function toggleFillWidth() {
-            const container = document.getElementById('replay-container');
-            container.classList.toggle('fill-width');
+            $('player-shell').classList.toggle('fill-width');
         }
 
         function toggleFullscreen() {
-            const container = document.getElementById('replay-container');
-            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                if (container.requestFullscreen) {
-                    container.requestFullscreen();
-                } else if (container.webkitRequestFullscreen) {
-                    container.webkitRequestFullscreen();
-                }
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) {
-                    document.webkitExitFullscreen();
-                }
+            const shell = $('player-shell');
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else if (shell.requestFullscreen) {
+                shell.requestFullscreen().catch(err => console.warn('Fullscreen refused:', err.message));
+            } else if (shell.webkitRequestFullscreen) {
+                shell.webkitRequestFullscreen();
             }
         }
 
+        function updateFullscreenIcon() {
+            const on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            const btn = $('pc-fullscreen');
+            btn.innerHTML = on ? ICONS.exitFullscreen : ICONS.fullscreen;
+            btn.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Fullscreen');
+            btn.title = on ? 'Exit fullscreen (f)' : 'Fullscreen (f)';
+        }
+        document.addEventListener('fullscreenchange', updateFullscreenIcon);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
+        updateFullscreenIcon();
+        render();
+
         function showReplayView(sessionId) {
-            document.getElementById('list-view').classList.add('hidden');
-            document.getElementById('replay-view').classList.remove('hidden');
-            document.getElementById('current-session-id').textContent = sessionId;
+            $('list-view').classList.add('hidden');
+            $('replay-view').classList.remove('hidden');
+            $('current-session-id').textContent = sessionId;
 
             const s = globalSessions.find(x => x.id === sessionId);
             if (s) {
                 const dateStr = new Date(s.created_at).toLocaleString();
                 const domainStr = s.domain ? s.domain : 'Unknown Domain';
-                document.getElementById('current-session-details').textContent = `${dateStr} • ${domainStr} • ${s.event_count} events`;
+                $('current-session-details').textContent = `${dateStr} • ${domainStr} • ${s.event_count} events`;
             } else {
-                document.getElementById('current-session-details').textContent = '';
+                $('current-session-details').textContent = '';
             }
         }
     </script>
