@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 from sqlalchemy import (
     JSON,
@@ -95,6 +96,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Replays are large and compress ~8x; the backend sits behind a bandwidth-limited
+# tunnel, so compress here rather than relying on the proxy.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 # -- Models --
