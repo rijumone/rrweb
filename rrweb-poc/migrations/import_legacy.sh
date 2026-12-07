@@ -13,8 +13,10 @@ cd "$(dirname "$0")/.."
 psql() { docker compose exec -T postgres psql -U rrweb_user -d rrweb_db -v ON_ERROR_STOP=1 -q "$@"; }
 
 psql < migrations/000_legacy_table.sql
-if [ "$(psql -tAc 'SELECT count(*) FROM legacy_sessions')" = 0 ]; then
+# </dev/null: `docker compose exec -T` forwards stdin, so a bare call would
+# swallow whatever the caller pipes in after it.
+if [ "$(psql -tAc 'SELECT count(*) FROM legacy_sessions' </dev/null)" = 0 ]; then
     gzip -dc "$dump" | sed 's/^COPY public\.sessions /COPY public.legacy_sessions /' | psql -o /dev/null
 fi
 psql < migrations/001_split_events.sql
-psql -c 'SELECT count(*) AS visits, sum(event_count) AS events FROM sessions'
+psql -c 'SELECT count(*) AS visits, sum(event_count) AS events FROM sessions' </dev/null
