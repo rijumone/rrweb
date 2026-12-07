@@ -70,17 +70,26 @@
             emit(event) {
                 events.push(event);
             },
+            // Throttle the high-frequency streams; replay still looks smooth.
+            sampling: {
+                mousemove: 100,  // ms between mouse-position samples
+                scroll: 150,     // ms between scroll samples
+                media: 800,
+                input: 'last',   // only the final value of a typing burst
+            },
         });
 
         // Batch send to FastAPI every 3 seconds
         setInterval(() => {
             if (events.length > 0) {
+                const batch = events;
+                events = [];
                 const payload = {
                     session_id: sessionId,
                     domain: window.location.hostname,
                     user_agent: navigator.userAgent,
                     path: window.location.pathname,
-                    events: events
+                    events: batch
                 };
 
                 fetch('http://localhost:8082/events', {
@@ -90,9 +99,12 @@
                         'X-Site-ID': 'my-test-site-id' // Mock site ID for authorization
                     },
                     body: JSON.stringify(payload),
-                }).catch(err => console.error(err));
-
-                events = []; // Clear queue after sending
+                }).then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                }).catch(err => {
+                    console.error(err);
+                    events = batch.concat(events); // keep for the next attempt
+                });
             }
         }, 3000);
     </script>
